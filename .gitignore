@@ -1,0 +1,23 @@
+# Secrets & environment
+.env
+*.env
+backend/.env
+
+# Python
+__pycache__/
+*.py[cod]
+backend/.venv/
+.pytest_cache/
+
+# Database, logs & uploads
+*.db
+*.log
+backend/uploads/
+pi_client/captures/
+
+# Node / Frontend
+frontend/node_modules/
+frontend/dist/
+
+# macOS
+.DS_Store
