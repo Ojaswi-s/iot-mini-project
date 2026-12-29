@@ -164,23 +164,52 @@ def _call_provider(prompt: str, config: Dict[str, Any]) -> str:
             raise LLMServiceError("GEMINI_API_KEY is not configured.")
         import requests
 
-        model = config.get("GEMINI_MODEL", "gemini-3.1-flash-lite")
-        url = (
-            f"https://generativelanguage.googleapis.com/v1beta/models/"
-            f"{model}:generateContent"
-        )
-        response = requests.post(
-            url,
-            params={"key": api_key},
-            json={
-                "contents": [{"parts": [{"text": prompt}]}],
-                "generationConfig": {
-                    "temperature": 0.2,
-                    "responseMimeType": "application/json",
-                },
-            },
-            timeout=60,
-        )
+        primary_model = config.get("GEMINI_MODEL", "gemini-3.1-flash-lite")
+        fallback_models = [primary_model]
+        for candidate in ("gemini-3.5-flash-lite", "gemini-flash-lite-latest"):
+            if candidate not in fallback_models:
+                fallback_models.append(candidate)
+
+        last_error = None
+        response = None
+        for model in fallback_models:
+            url = (
+                f"https://generativelanguage.googleapis.com/v1beta/models/"
+                f"{model}:generateContent"
+            )
+            try:
+                resp = requests.post(
+                    url,
+                    params={"key": api_key},
+                    json={
+                        "contents": [{"parts": [{"text": prompt}]}],
+                        "generationConfig": {
+                            "temperature": 0.2,
+                            "responseMimeType": "application/json",
+                        },
+                    },
+                    timeout=30,
+                )
+            except (requests.exceptions.Timeout, requests.exceptions.ConnectionError) as exc:
+                last_error = exc
+                continue
+
+            if resp.status_code in (429, 500, 502, 503, 504):
+                last_error = LLMServiceError(
+                    f"Gemini API error ({resp.status_code}): {resp.text[:200]}"
+                )
+                continue
+
+            response = resp
+            break
+
+        if response is None:
+            if isinstance(last_error, LLMServiceError):
+                raise last_error
+            raise LLMServiceError(
+                "Gemini API timed out or was unreachable. Please try again in a moment."
+            ) from last_error
+
         if not response.ok:
             raise LLMServiceError(
                 f"Gemini API error ({response.status_code}): {response.text[:300]}"
@@ -190,7 +219,7 @@ def _call_provider(prompt: str, config: Dict[str, Any]) -> str:
         if not candidates:
             raise LLMServiceError("Gemini returned no candidates.")
         parts = candidates[0].get("content", {}).get("parts") or []
-        return "".join(p.get("text", "") for p in parts)
+        return "".join(p.get("text", "") for p in parts if not p.get("thought"))
 
     if provider == "anthropic":
         api_key = config.get("ANTHROPIC_API_KEY", "")

@@ -22,18 +22,34 @@ def test_crop_and_deskew_preserves_valid_image(tmp_path):
     assert out.shape[0] > 0 and out.shape[1] > 0
 
 
-def test_run_capture_posts_to_scan(tmp_path):
+def test_run_capture_posts_to_scan_and_structure(tmp_path):
     img_path = tmp_path / "sample.png"
     _write_test_image(img_path)
 
-    fake_resp = MagicMock()
-    fake_resp.ok = True
-    fake_resp.json.return_value = {
+    scan_resp = MagicMock()
+    scan_resp.ok = True
+    scan_resp.json.return_value = {
         "data": {"note_id": 7, "raw_text": "Pi Note"},
         "error": None,
     }
 
-    with patch("pi_client.capture.requests.post", return_value=fake_resp) as mock_post:
+    structure_resp = MagicMock()
+    structure_resp.ok = True
+    structure_resp.json.return_value = {
+        "data": {
+            "note_id": 7,
+            "title": "Pi Note Title",
+            "outline": [{"heading": "Intro", "points": ["Pi Note"]}],
+            "flowchart": {"nodes": [], "edges": []},
+            "flashcards": [],
+        },
+        "error": None,
+    }
+
+    with patch(
+        "pi_client.capture.requests.post",
+        side_effect=[scan_resp, structure_resp],
+    ) as mock_post:
         result = run_capture(
             backend_url="http://192.168.1.50:5000",
             input_image=img_path,
@@ -41,5 +57,11 @@ def test_run_capture_posts_to_scan(tmp_path):
         )
 
     assert result["note_id"] == 7
-    mock_post.assert_called_once()
-    assert mock_post.call_args.args[0] == "http://192.168.1.50:5000/api/v1/scan"
+    assert result["title"] == "Pi Note Title"
+    assert mock_post.call_count == 2
+    assert mock_post.call_args_list[0].args[0] == "http://192.168.1.50:5000/api/v1/scan"
+    assert mock_post.call_args_list[1].args[0] == "http://192.168.1.50:5000/api/v1/structure"
+    assert mock_post.call_args_list[1].kwargs["json"] == {
+        "raw_text": "Pi Note",
+        "note_id": 7,
+    }

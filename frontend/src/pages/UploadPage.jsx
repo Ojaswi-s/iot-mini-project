@@ -1,6 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useNote } from "../hooks/useNote";
+
+const PI_POLL_INTERVAL_MS = 2000;
+const PI_POLL_TIMEOUT_SECONDS = 60;
 
 export default function UploadPage() {
   const [selectedFile, setSelectedFile] = useState(null);
@@ -8,7 +11,11 @@ export default function UploadPage() {
   const [dragActive, setDragActive] = useState(false);
   const [manualText, setManualText] = useState("");
   const [piCapturing, setPiCapturing] = useState(false);
+  const [piSecondsLeft, setPiSecondsLeft] = useState(0);
   const [piNotice, setPiNotice] = useState(null);
+  const piCancelRef = useRef(false);
+  const piCountdownRef = useRef(null);
+  const piSleepCancelRef = useRef(null);
   const { scanAndStructureNote, fetchAllNotes, loading, error, setError } = useNote();
   const navigate = useNavigate();
 
@@ -21,6 +28,52 @@ export default function UploadPage() {
     setPreviewUrl(url);
     return () => URL.revokeObjectURL(url);
   }, [selectedFile]);
+
+  useEffect(() => {
+    return () => {
+      piCancelRef.current = true;
+      if (piCountdownRef.current) {
+        clearInterval(piCountdownRef.current);
+        piCountdownRef.current = null;
+      }
+      if (piSleepCancelRef.current) {
+        piSleepCancelRef.current();
+        piSleepCancelRef.current = null;
+      }
+    };
+  }, []);
+
+  const stopPiTimers = () => {
+    if (piCountdownRef.current) {
+      clearInterval(piCountdownRef.current);
+      piCountdownRef.current = null;
+    }
+    if (piSleepCancelRef.current) {
+      piSleepCancelRef.current();
+      piSleepCancelRef.current = null;
+    }
+  };
+
+  const sleepWithCancel = (ms) =>
+    new Promise((resolve) => {
+      const timer = setTimeout(() => {
+        piSleepCancelRef.current = null;
+        resolve();
+      }, ms);
+      piSleepCancelRef.current = () => {
+        clearTimeout(timer);
+        piSleepCancelRef.current = null;
+        resolve();
+      };
+    });
+
+  const handleCancelPiScan = () => {
+    piCancelRef.current = true;
+    stopPiTimers();
+    setPiCapturing(false);
+    setPiSecondsLeft(0);
+    setPiNotice("Pi camera scan canceled.");
+  };
 
   const handleFilePick = (file) => {
     if (!file) return;
@@ -40,24 +93,51 @@ export default function UploadPage() {
   const handlePiCameraScan = async () => {
     setError(null);
     setPiNotice(null);
+    piCancelRef.current = false;
     setPiCapturing(true);
+    setPiSecondsLeft(PI_POLL_TIMEOUT_SECONDS);
+
+    const deadline = Date.now() + PI_POLL_TIMEOUT_SECONDS * 1000;
+    piCountdownRef.current = setInterval(() => {
+      const remaining = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+      setPiSecondsLeft(remaining);
+    }, 1000);
+
     try {
       const before = await fetchAllNotes();
+      if (piCancelRef.current) return;
       const beforeIds = new Set((before || []).map((n) => n.id));
-      await new Promise((resolve) => setTimeout(resolve, 1800));
-      const after = await fetchAllNotes();
-      const newest = (after || []).find((n) => !beforeIds.has(n.id));
-      if (newest) {
-        navigate(`/notes/${newest.id}`);
-      } else {
+
+      while (!piCancelRef.current && Date.now() < deadline) {
+        const waitMs = Math.min(PI_POLL_INTERVAL_MS, Math.max(0, deadline - Date.now()));
+        if (waitMs > 0) {
+          await sleepWithCancel(waitMs);
+        }
+        if (piCancelRef.current) return;
+
+        const after = await fetchAllNotes();
+        if (piCancelRef.current) return;
+
+        const newest = (after || []).find((n) => !beforeIds.has(n.id));
+        if (newest) {
+          navigate(`/notes/${newest.id}`);
+          return;
+        }
+      }
+
+      if (!piCancelRef.current) {
         setPiNotice(
-          "Waiting for Raspberry Pi upload. Run capture.py on your Pi pointing to /api/v1/scan, or upload a photo on the right."
+          `No Raspberry Pi upload detected within ${PI_POLL_TIMEOUT_SECONDS} seconds. Run capture.py on your Pi pointing to /api/v1/scan, or upload a photo on the right.`
         );
       }
     } catch {
-      setPiNotice("Could not reach the backend to check for a Pi scan.");
+      if (!piCancelRef.current) {
+        setPiNotice("Could not reach the backend to check for a Pi scan.");
+      }
     } finally {
+      stopPiTimers();
       setPiCapturing(false);
+      setPiSecondsLeft(0);
     }
   };
 
@@ -128,9 +208,36 @@ export default function UploadPage() {
               <span className="shutter-core" />
             </span>
             <span>
-              {piCapturing ? "Listening for Pi Camera..." : "Scan from Pi Camera"}
+              {piCapturing
+                ? `Listening for Pi Camera (${piSecondsLeft}s)...`
+                : "Scan from Pi Camera"}
             </span>
           </button>
+
+          {piCapturing && (
+            <div
+              className="alert-info"
+              role="status"
+              style={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: "0.75rem",
+              }}
+            >
+              <span style={{ display: "inline-flex", alignItems: "center", gap: "0.5rem" }}>
+                <span className="spinner" aria-hidden="true" />
+                <span>Waiting for Raspberry Pi upload... {piSecondsLeft}s left</span>
+              </span>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={handleCancelPiScan}
+              >
+                Cancel
+              </button>
+            </div>
+          )}
 
           {piNotice && (
             <div className="alert-info" role="status">

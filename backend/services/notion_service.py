@@ -224,7 +224,7 @@ def export_note_to_notion(
         else:
             from notion_client import Client
 
-            client = Client(auth=notion_token)
+            client = Client(auth=notion_token, notion_version="2022-06-28")
     except Exception as exc:
         log_failure(log_file, "NotionClientInitError", str(exc))
         raise NotionServiceError("Could not initialize Notion client.", status_code=500) from exc

@@ -32,37 +32,58 @@ def extract_text_with_gemini(
 
     try:
         image_b64 = base64.b64encode(path.read_bytes()).decode("ascii")
-        url = (
-            f"https://generativelanguage.googleapis.com/v1beta/models/"
-            f"{model}:generateContent"
-        )
-        response = requests.post(
-            url,
-            params={"key": api_key},
-            json={
-                "contents": [
-                    {
-                        "parts": [
+        models = [model]
+        for candidate in ("gemini-3.5-flash-lite", "gemini-flash-lite-latest"):
+            if candidate not in models:
+                models.append(candidate)
+
+        response = None
+        last_exc = None
+        for m in models:
+            url = (
+                f"https://generativelanguage.googleapis.com/v1beta/models/"
+                f"{m}:generateContent"
+            )
+            try:
+                resp = requests.post(
+                    url,
+                    params={"key": api_key},
+                    json={
+                        "contents": [
                             {
-                                "text": (
-                                    "Transcribe all handwritten and printed text from this note image "
-                                    "accurately. Preserve headings, bullet points, and line breaks. "
-                                    "Return ONLY the transcribed text with no extra commentary."
-                                )
-                            },
-                            {
-                                "inline_data": {
-                                    "mime_type": mime_type,
-                                    "data": image_b64,
-                                }
-                            },
-                        ]
-                    }
-                ],
-                "generationConfig": {"temperature": 0.0},
-            },
-            timeout=60,
-        )
+                                "parts": [
+                                    {
+                                        "text": (
+                                            "Transcribe all handwritten and printed text from this note image "
+                                            "accurately. Preserve headings, bullet points, and line breaks. "
+                                            "Return ONLY the transcribed text with no extra commentary."
+                                        )
+                                    },
+                                    {
+                                        "inline_data": {
+                                            "mime_type": mime_type,
+                                            "data": image_b64,
+                                        }
+                                    },
+                                ]
+                            }
+                        ],
+                        "generationConfig": {"temperature": 0.0},
+                    },
+                    timeout=30,
+                )
+            except (requests.exceptions.Timeout, requests.exceptions.ConnectionError) as exc:
+                last_exc = exc
+                continue
+            if resp.status_code in (429, 500, 502, 503, 504):
+                last_exc = RuntimeError(f"HTTP {resp.status_code}: {resp.text[:200]}")
+                continue
+            response = resp
+            break
+
+        if response is None:
+            log_failure(log_file, "GeminiVisionOCRError", str(last_exc), image_path=image_path)
+            raise OCRError("Gemini Vision OCR timed out. Please try again.")
         if not response.ok:
             log_failure(
                 log_file,
@@ -77,7 +98,7 @@ def extract_text_with_gemini(
         if not candidates:
             raise OCRError("Gemini Vision returned no text for this image.")
         parts = candidates[0].get("content", {}).get("parts") or []
-        return "".join(p.get("text", "") for p in parts).strip()
+        return "".join(p.get("text", "") for p in parts if not p.get("thought")).strip()
     except OCRError:
         raise
     except Exception as exc:

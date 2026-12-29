@@ -1,7 +1,7 @@
 """Raspberry Pi capture client for AI Notes Digitizer.
 
 Scoped strictly to the Pi side of the Solution Document architecture:
-[Pi Camera] -> [OpenCV crop & deskew] -> [HTTP POST /api/v1/scan]
+[Pi Camera] -> [OpenCV crop & deskew] -> [HTTP POST /api/v1/scan] -> [HTTP POST /api/v1/structure]
 """
 
 import argparse
@@ -108,15 +108,40 @@ def post_to_scan(
     return payload["data"]
 
 
+def post_structure(
+    raw_text: str,
+    note_id: int,
+    backend_url: str,
+    timeout_seconds: int = 60,
+) -> Dict[str, Any]:
+    """POST {raw_text, note_id} as JSON to the backend /api/v1/structure endpoint."""
+    endpoint = f"{backend_url.rstrip('/')}/api/v1/structure"
+    response = requests.post(
+        endpoint,
+        json={"raw_text": raw_text, "note_id": note_id},
+        timeout=timeout_seconds,
+    )
+
+    payload = response.json()
+    if not response.ok or payload.get("error"):
+        raise RuntimeError(payload.get("error") or f"Structuring failed ({response.status_code})")
+    return payload["data"]
+
+
 def run_capture(
     backend_url: str,
     input_image: Optional[Path] = None,
     work_dir: Path = Path("captures"),
 ) -> Dict[str, Any]:
-    """Capture (or load), preprocess, and POST a page image to /api/v1/scan."""
+    """Capture (or load), preprocess, scan via /api/v1/scan, and structure via /api/v1/structure."""
     raw_path = input_image or capture_from_camera(work_dir / "raw_capture.png")
     processed_path = preprocess_capture(raw_path, work_dir / "preprocessed_capture.png")
-    return post_to_scan(processed_path, backend_url=backend_url)
+    scan_result = post_to_scan(processed_path, backend_url=backend_url)
+    return post_structure(
+        raw_text=scan_result["raw_text"],
+        note_id=scan_result["note_id"],
+        backend_url=backend_url,
+    )
 
 
 def main() -> int:
