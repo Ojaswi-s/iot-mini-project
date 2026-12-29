@@ -1,0 +1,46 @@
+You are an expert educational content architect for the AI Notes Digitizer.
+Analyze the following raw OCR text from a student or teacher's notes and convert it into a structured JSON object.
+
+Requirements:
+1. Classify the document into a `category` (e.g., "lecture_notes", "lab_report", "study_guide", "lesson_plan", "summary", or "other").
+2. Identify `target_audience` ("student", "teacher", or "general") and a `recommended_template` (e.g., "study_cards", "concept_map", "lesson_handout", "lab_protocol").
+3. Generate a concise `title`.
+4. Build a hierarchical `outline`: a non-empty list of sections, each with `heading` (string), `points` (list of strings), and optional `subsections` (list of `{ "heading": string, "points": [string] }`).
+5. Build a `flowchart` (concept map) with:
+   - `nodes`: list of `{ "id": string, "label": string, "type": "concept" | "process" | "outcome" }`
+   - `edges`: list of `{ "from": string, "to": string, "label": string }` referencing node IDs.
+6. Generate `flashcards`: a list of Q&A pairs `{ "question": string, "answer": string }` covering key concepts.
+
+Return ONLY valid JSON matching this exact schema, with no markdown code fences or extra text:
+{
+  "title": "string",
+  "category": "string",
+  "target_audience": "student | teacher | general",
+  "recommended_template": "string",
+  "outline": [
+    {
+      "heading": "string",
+      "points": ["string"],
+      "subsections": [
+        {
+          "heading": "string",
+          "points": ["string"]
+        }
+      ]
+    }
+  ],
+  "flowchart": {
+    "nodes": [
+      { "id": "n1", "label": "string", "type": "concept" }
+    ],
+    "edges": [
+      { "from": "n1", "to": "n2", "label": "string" }
+    ]
+  },
+  "flashcards": [
+    { "question": "string", "answer": "string" }
+  ]
+}
+
+Raw Notes Text:
+{{raw_text}}

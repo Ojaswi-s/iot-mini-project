@@ -1,0 +1,37 @@
+[data-theme="student"] {
+  --color-bg: #f2f7f5;
+  --color-surface: #ffffff;
+  --color-surface-alt: #e6f0ec;
+  --color-surface-hover: #dae8e3;
+  --color-text: #132620;
+  --color-text-muted: #455c54;
+  --color-accent: #1d6fe2;
+  --color-accent-hover: #1559b8;
+  --color-accent-soft: #e3eefd;
+  --color-accent-contrast: #ffffff;
+  --color-highlight: #e8a317;
+  --color-highlight-soft: #fdf3d8;
+  --color-highlight-ink: #5c3d00;
+  --color-secondary: #148f77;
+  --color-secondary-soft: #e0f4ef;
+  --color-border: #bfd1ca;
+  --color-border-strong: #132620;
+  --color-dot-grid: #c9dbd4;
+  --color-margin-rule: #e8a317;
+  --color-error-bg: #fceaea;
+  --color-error-text: #9b1c1c;
+  --color-success-bg: #e0f4ef;
+  --color-success-text: #0f5f50;
+  --font-display: "Fraunces", Georgia, serif;
+  --font-sans: "DM Sans", system-ui, -apple-system, sans-serif;
+  --font-size-base: 1rem;
+  --display-weight: 600;
+  --display-tracking: -0.02em;
+  --radius-control: 0.625rem;
+  --radius-sheet: 0.875rem;
+  --radius-card: 1rem;
+  --shadow-offset: 4px 4px 0px #132620;
+  --shadow-offset-sm: 2px 2px 0px #132620;
+  --shadow-focus: 0 0 0 3px #fdf3d8;
+  --theme-transition: background-color 0.4s ease, color 0.35s ease, border-color 0.35s ease, box-shadow 0.35s ease, border-radius 0.35s ease;
+}

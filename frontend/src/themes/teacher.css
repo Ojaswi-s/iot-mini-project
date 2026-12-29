@@ -1,0 +1,37 @@
+[data-theme="teacher"] {
+  --color-bg: #eff2f5;
+  --color-surface: #ffffff;
+  --color-surface-alt: #e7ebf0;
+  --color-surface-hover: #dce2e9;
+  --color-text: #16202a;
+  --color-text-muted: #4b5866;
+  --color-accent: #23415f;
+  --color-accent-hover: #182e45;
+  --color-accent-soft: #e6ecf2;
+  --color-accent-contrast: #ffffff;
+  --color-highlight: #3f6259;
+  --color-highlight-soft: #e8efed;
+  --color-highlight-ink: #1f352f;
+  --color-secondary: #3f6259;
+  --color-secondary-soft: #e8efed;
+  --color-border: #c5cdd6;
+  --color-border-strong: #23415f;
+  --color-dot-grid: #d2d9e0;
+  --color-margin-rule: #23415f;
+  --color-error-bg: #f9ecec;
+  --color-error-text: #8b1e1e;
+  --color-success-bg: #e8efed;
+  --color-success-text: #1f352f;
+  --font-display: "Fraunces", Georgia, serif;
+  --font-sans: "DM Sans", system-ui, -apple-system, sans-serif;
+  --font-size-base: 1rem;
+  --display-weight: 500;
+  --display-tracking: -0.01em;
+  --radius-control: 0.25rem;
+  --radius-sheet: 0.25rem;
+  --radius-card: 0.25rem;
+  --shadow-offset: 0 1px 0 #c5cdd6;
+  --shadow-offset-sm: none;
+  --shadow-focus: 0 0 0 3px #e6ecf2;
+  --theme-transition: background-color 0.4s ease, color 0.35s ease, border-color 0.35s ease, box-shadow 0.35s ease, border-radius 0.35s ease;
+}

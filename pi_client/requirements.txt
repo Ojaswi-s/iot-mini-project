@@ -1,0 +1,4 @@
+opencv-python-headless>=4.9.0,<4.12.0
+numpy>=1.26.0
+requests>=2.31.0
+# picamera2 is pre-installed on Raspberry Pi OS (Bookworm+) via apt
